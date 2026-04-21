@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using data2410_api_v1.Models;
 
 namespace data2410_api_v1.Controllers;
@@ -22,10 +22,11 @@ public class StudentsController(IConfiguration config) : ControllerBase
     public async Task<ActionResult<List<Student>>> GetAll()
     {
         var students = new List<Student>();
-        using var conn = new SqlConnection(_connectionString);
+
+        using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
 
-        using var cmd = new SqlCommand("SELECT Id, Name, Course, Marks, Grade FROM Students", conn);
+        using var cmd = new SqliteCommand("SELECT Id, Name, Course, Marks, Grade FROM Students", conn);
         using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -45,10 +46,10 @@ public class StudentsController(IConfiguration config) : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<Student>> GetById(int id)
     {
-        using var conn = new SqlConnection(_connectionString);
+        using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
 
-        using var cmd = new SqlCommand("SELECT Id, Name, Course, Marks, Grade FROM Students WHERE Id = @Id", conn);
+        using var cmd = new SqliteCommand("SELECT Id, Name, Course, Marks, Grade FROM Students WHERE Id = @Id", conn);
         cmd.Parameters.AddWithValue("@Id", id);
 
         using var reader = await cmd.ExecuteReaderAsync();
@@ -67,10 +68,10 @@ public class StudentsController(IConfiguration config) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Student>> Create(Student student)
     {
-        using var conn = new SqlConnection(_connectionString);
+        using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
 
-        using var cmd = new SqlCommand(
+        using var cmd = new SqliteCommand(
             "INSERT INTO Students (Name, Course, Marks) OUTPUT INSERTED.Id VALUES (@Name, @Course, @Marks)", conn);
         cmd.Parameters.AddWithValue("@Name", student.Name);
         cmd.Parameters.AddWithValue("@Course", student.Course);
@@ -83,10 +84,10 @@ public class StudentsController(IConfiguration config) : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, Student updated)
     {
-        using var conn = new SqlConnection(_connectionString);
+        using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
 
-        using var cmd = new SqlCommand(
+        using var cmd = new SqliteCommand(
             "UPDATE Students SET Name = @Name, Course = @Course, Marks = @Marks WHERE Id = @Id", conn);
         cmd.Parameters.AddWithValue("@Id", id);
         cmd.Parameters.AddWithValue("@Name", updated.Name);
@@ -117,10 +118,10 @@ public class StudentsController(IConfiguration config) : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        using var conn = new SqlConnection(_connectionString);
+        using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync();
 
-        using var cmd = new SqlCommand("DELETE FROM Students WHERE Id = @Id", conn);
+        using var cmd = new SqliteCommand("DELETE FROM Students WHERE Id = @Id", conn);
         cmd.Parameters.AddWithValue("@Id", id);
 
         var rows = await cmd.ExecuteNonQueryAsync();

@@ -1,4 +1,5 @@
-using Microsoft.Data.SqlClient;
+//using Microsoft.Data.SqlClient;
+using Microsoft.Data.Sqlite;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,16 +15,15 @@ if (!string.IsNullOrEmpty(connectionString))
 {
     try
     {
-        using var conn = new SqlConnection(connectionString);
+        using var conn = new SqliteConnection(connectionString);
         conn.Open();
-        using var cmd = new SqlCommand("""
-            IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Students')
-            CREATE TABLE Students (
-                Id INT IDENTITY(1,1) PRIMARY KEY,
-                Name NVARCHAR(100) NOT NULL,
-                Course NVARCHAR(100) NOT NULL,
-                Marks INT NOT NULL,
-                Grade NVARCHAR(2) NULL
+        using var cmd = new SqliteCommand("""
+            CREATE TABLE IF NOT EXISTS Students (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT NOT NULL,
+                Course TEXT NOT NULL,
+                Marks INTEGER NOT NULL,
+                Grade TEXT NULL
             )
             """, conn);
         cmd.ExecuteNonQuery();
@@ -53,7 +53,7 @@ app.MapGet("/health", (IConfiguration config) =>
 
     try
     {
-        using var conn = new SqlConnection(cs);
+        using var conn = new SqliteConnection(cs);
         conn.Open();
         return Results.Ok(new { database = "Connected", server = conn.DataSource });
     }
