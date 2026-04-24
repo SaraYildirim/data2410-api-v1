@@ -75,8 +75,6 @@ public class StudentsController(IConfiguration config) : ControllerBase
 
         using var cmd = new SqliteCommand(
             "INSERT INTO Students (Name, Course, Marks) VALUES (@Name, @Course, @Marks); SELECT last_insert_rowid();", conn);
-
-            "INSERT INTO Students (Name, Course, Marks) VALUES (@Name, @Course, @Marks); SELECT last_insert_rowid();", conn);
         cmd.Parameters.AddWithValue("@Name", student.Name);
         cmd.Parameters.AddWithValue("@Course", student.Course);
         cmd.Parameters.AddWithValue("@Marks", student.Marks);
