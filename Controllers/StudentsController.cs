@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using data2410_api_v1.Models;
+using SQLitePCL;
 
 namespace data2410_api_v1.Controllers;
 
@@ -72,12 +73,15 @@ public class StudentsController(IConfiguration config) : ControllerBase
         await conn.OpenAsync();
 
         using var cmd = new SqliteCommand(
-            "INSERT INTO Students (Name, Course, Marks) OUTPUT INSERTED.Id VALUES (@Name, @Course, @Marks)", conn);
+            "INSERT INTO Students (Name, Course, Marks) VALUES (@Name, @Course, @Marks); SELECT last_insert_rowid();", conn);
+
         cmd.Parameters.AddWithValue("@Name", student.Name);
         cmd.Parameters.AddWithValue("@Course", student.Course);
         cmd.Parameters.AddWithValue("@Marks", student.Marks);
 
-        student.Id = (int)await cmd.ExecuteScalarAsync();
+        var result = await cmd.ExecuteScalarAsync();
+        student.Id = Convert.ToInt32(result);
+
         return CreatedAtAction(nameof(GetById), new { id = student.Id }, student);
     }
 
@@ -111,9 +115,48 @@ public class StudentsController(IConfiguration config) : ControllerBase
     [HttpGet("report")]
     public async Task<IActionResult> Report()
     {
-        // Write code for the report generation logic.
-        return Ok();
+        using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync();
+
+        var cmd = connection.CreateCommand();
+        cmd.CommandText = @"
+        SELECT 
+            Course,
+            COUNT(*) as StudentCount,
+            AVG(Marks) as AverageMarks,
+            SUM(CASE WHEN Grade = 'A' THEN 1 ELSE 0 END) as A,
+            SUM(CASE WHEN Grade = 'B' THEN 1 ELSE 0 END) as B,
+            SUM(CASE WHEN Grade = 'C' THEN 1 ELSE 0 END) as C,
+            SUM(CASE WHEN Grade = 'D' THEN 1 ELSE 0 END) as D
+        FROM Students
+        GROUP BY Course;
+    ";
+
+        using var reader = await cmd.ExecuteReaderAsync();
+
+        var report = new List<object>();
+
+        while (await reader.ReadAsync())
+        {
+            report.Add(new
+            {
+                courseName = reader["Course"],
+                totalStudents = reader["StudentCount"],
+                averageMarks = reader["AverageMarks"],
+                gradeDistribution = new
+                {
+                    A = reader["A"],
+                    B = reader["B"],
+                    C = reader["C"],
+                    D = reader["D"]
+                }
+            });
+        }
+
+        return Ok(report);
     }
+
+
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
