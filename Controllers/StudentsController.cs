@@ -29,6 +29,7 @@ public class StudentsController(IConfiguration config) : ControllerBase
 
         using var cmd = new SqliteCommand("SELECT Id, Name, Course, Marks, Grade FROM Students", conn);
         using var reader = await cmd.ExecuteReaderAsync();
+
         while (await reader.ReadAsync())
         {
             students.Add(new Student
@@ -75,6 +76,7 @@ public class StudentsController(IConfiguration config) : ControllerBase
         using var cmd = new SqliteCommand(
             "INSERT INTO Students (Name, Course, Marks) VALUES (@Name, @Course, @Marks); SELECT last_insert_rowid();", conn);
 
+            "INSERT INTO Students (Name, Course, Marks) VALUES (@Name, @Course, @Marks); SELECT last_insert_rowid();", conn);
         cmd.Parameters.AddWithValue("@Name", student.Name);
         cmd.Parameters.AddWithValue("@Course", student.Course);
         cmd.Parameters.AddWithValue("@Marks", student.Marks);
@@ -82,6 +84,7 @@ public class StudentsController(IConfiguration config) : ControllerBase
         var result = await cmd.ExecuteScalarAsync();
         student.Id = Convert.ToInt32(result);
 
+        student.Id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
         return CreatedAtAction(nameof(GetById), new { id = student.Id }, student);
     }
 
@@ -102,13 +105,55 @@ public class StudentsController(IConfiguration config) : ControllerBase
         return rows == 0 ? NotFound() : NoContent();
     }
 
+
+    // <----------- Task 1 ------------->
     [HttpPost("calculate-grades")]
     public async Task<ActionResult<List<Student>>> CalculateGrades()
     {
+        // Creates an empty list to store students with calculated grades.
         var studentsWithGrade = new List<Student>();
 
-        // Write code to calculate and update grades
+        // Connects to the database and retrieves all students.
+        using var conn = new SqliteConnection(_connectionString);
+        await conn.OpenAsync();
 
+        // Selects all students from the database.
+        using var cmd = new SqliteCommand(
+            "SELECT Id, Name, Course, Marks FROM Students", conn);
+        using var reader = await cmd.ExecuteReaderAsync(); // Executes the command and gets a reader to read the results.
+
+        // Loops through each student record retrieved from the database.
+        while (await reader.ReadAsync())
+        {
+            // Creates a stuudent object and adds it to the list of students with calculared grades.
+            studentsWithGrade.Add(new Student
+            {
+                Id = reader.GetInt32(0),
+                Name = reader.GetString(1),
+                Course = reader.GetString(2),
+                Marks = reader.GetInt32(3),
+            });
+        }
+
+        // Closes the reader after reading all student records.
+        reader.Close();
+
+        // Loops through each student in the list
+        foreach (var student in studentsWithGrade)
+        {
+            student.Grade = GetGrade(student.Marks); // Calculates the grade for each student based on their marks using the GetGrade method.
+
+            // Updates the student's grade in the database.
+            using var cmd2 = new SqliteCommand(
+                "UPDATE Students SET Grade = @Grade WHERE Id = @Id", conn);
+
+            // Adds values    
+            cmd2.Parameters.AddWithValue("@Grade", student.Grade);
+            cmd2.Parameters.AddWithValue("@Id", student.Id);
+            await cmd2.ExecuteNonQueryAsync(); // Updates the stuDents grades in the database.
+        }
+
+        // Returns the list of students with calculated grades.
         return studentsWithGrade;
     }
 
