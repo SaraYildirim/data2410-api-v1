@@ -79,9 +79,6 @@ public class StudentsController(IConfiguration config) : ControllerBase
         cmd.Parameters.AddWithValue("@Course", student.Course);
         cmd.Parameters.AddWithValue("@Marks", student.Marks);
 
-        var result = await cmd.ExecuteScalarAsync();
-        student.Id = Convert.ToInt32(result);
-
         student.Id = Convert.ToInt32(await cmd.ExecuteScalarAsync());
         return CreatedAtAction(nameof(GetById), new { id = student.Id }, student);
     }
@@ -155,13 +152,18 @@ public class StudentsController(IConfiguration config) : ControllerBase
         return studentsWithGrade;
     }
 
+    // <----------- Task 2 ------------->
+
     [HttpGet("report")]
     public async Task<IActionResult> Report()
     {
+        // Create a connection to the SQLite database using the configured connection string
         using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
+        // Creates a command to execute SQL queries against the database.
         var cmd = connection.CreateCommand();
+        //SQL query to generate the report.
         cmd.CommandText = @"
         SELECT 
             Course,
@@ -174,18 +176,21 @@ public class StudentsController(IConfiguration config) : ControllerBase
         FROM Students
         GROUP BY Course;
     ";
-
+        // Executes the query and get a reader to read the results row by row.
         using var reader = await cmd.ExecuteReaderAsync();
 
+        // Creates a list to store the report data.
         var report = new List<object>();
-
+        // Loops through each row in the result set and adds the data to the report list.
         while (await reader.ReadAsync())
         {
+            // Adds an anonymous object to the report list containing course name, total students, average marks, and grade distribution.
             report.Add(new
             {
                 courseName = reader["Course"],
                 totalStudents = reader["StudentCount"],
                 averageMarks = reader["AverageMarks"],
+                // Grade breakdown for the course
                 gradeDistribution = new
                 {
                     A = reader["A"],
